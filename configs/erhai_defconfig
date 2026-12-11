@@ -21,9 +21,13 @@ CONFIG_XNU_NATIVE_CS_HASH_CACHE=y
 # (ESR 0x9600000f, FAR 0x1000).
 CONFIG_XNU_NATIVE_PAN=y
 
-# GopFramebuffer draws through the firmware's GOP; no native display yet.
-CONFIG_XNU_NATIVE_LEGACY_DISPLAY=y
-CONFIG_XNU_NATIVE_RAM_BLOCK=y
+# The iPadOS profile turns the mockfs fixture on, but its archive is built after
+# the bootstrap pass, and that pass links without any archive.
+# CONFIG_XNU_SOURCE_MOCKFS is not set
+
+# No provider for native_legacy_display_probe or NativeRamBlock's archive yet.
+# CONFIG_XNU_NATIVE_LEGACY_DISPLAY is not set
+# CONFIG_XNU_NATIVE_RAM_BLOCK is not set
 
 # Erhai has no UniXNU port for either yet.
 # CONFIG_XNU_NATIVE_UFS is not set
