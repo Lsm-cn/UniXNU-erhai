@@ -12,8 +12,10 @@ CONFIG_XNU_ARMCPU=y
 CONFIG_XNU_CRYPTO_BOOTSTRAP="prelinked"
 
 CONFIG_XNU_DT_PANIC_REGION=y
-CONFIG_XNU_BOOT_PROGRESS=y
-CONFIG_XNU_EARLY_BOOT_PROGRESS=y
+# build-boot-progress.py draws the Apple logo through scripts/prepare-boot-logo.py,
+# which this tree does not carry; the progress bar is cosmetic, so leave it out.
+# CONFIG_XNU_BOOT_PROGRESS is not set
+# CONFIG_XNU_EARLY_BOOT_PROGRESS is not set
 CONFIG_XNU_NATIVE_ARCH_TIMER=y
 CONFIG_XNU_NATIVE_CS_HASH_CACHE=y
 
