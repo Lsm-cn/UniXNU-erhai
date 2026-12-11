@@ -26,8 +26,8 @@ on:
       os:
         description: "OS profile of the images"
         type: choice
-        options: ["17", "26", "27"]
-        default: "27"
+        options: ["17"]
+        default: "17"
       vendor_set:
         description: "Vendor binary set to lay out under Binaries/erhai/"
         type: choice
@@ -52,7 +52,8 @@ jobs:
           submodules: recursive
       - uses: actions/checkout@v4
         with:
-          repository: UniXNU/UniXNU
+          repository: Lsm-cn/UniXNU
+          ref: a6ff7768bba6b9f285ac4c3e5b2c5d4904a016a3
           path: UniXNU
           submodules: recursive
       - uses: actions/checkout@v4
