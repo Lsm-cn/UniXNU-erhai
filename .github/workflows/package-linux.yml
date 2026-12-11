@@ -34,6 +34,12 @@ on:
 permissions:
   contents: read
 
+# prepare-xnu-source.py reads Apple's DriverKit headers through api.github.com, whose
+# anonymous quota a hosted runner shares with every other job on its address and
+# exhausts (HTTP 403). The script sends GITHUB_TOKEN to GitHub hosts only.
+env:
+  GITHUB_TOKEN: ${{ github.token }}
+
 concurrency:
   group: package-linux-${{ github.ref }}
   cancel-in-progress: true

@@ -36,6 +36,7 @@ findings = [
   "package-linux.yml carries the same configuration and adds no keys: it differs from package.yml only in the host, the toolchain source and the diagnostics its stop_after choice allows. The Linux host is not a second description of the board, so the two workflows must be kept in step by hand when a board key changes.",
   "Its stop_after choice exists because a first full run costs an hour and the failures come in order: check resolves board.toml without a toolchain, kernel proves the Linux kernel path, firmware proves the EDK II build, and only an empty stop_after runs the whole release through pack and verify.",
   "The toolchain step also installs the xcrun, plutil and codesign shims into /usr/bin from the checked-out revision, because setup-toolchain.py writes them there for xnu's makefiles and the release asset only carries the /opt/unixnu-linux prefix.",
+  "The workflow hands GITHUB_TOKEN to every step as github.token: prepare-xnu-source.py and the other fetchers read Apple's sources through api.github.com, and a hosted runner's shared address has already spent the anonymous quota, which surfaces as HTTP 403 in the middle of the kernel step rather than as a board configuration error.",
 ]
 completion = [
   "Every source pin resolves and unixnu status shows the intended profiles, component revisions and patch order.",
@@ -431,6 +432,7 @@ findings = [
   "The Linux toolchain cannot come from a distribution clang: setup-toolchain.py rebuilds LLVM with llvm-xnu-builtin-type.patch and refuses one without __builtin_xnu_type_summary. Lsm-cn/UniXNU builds it once in its toolchain workflow and publishes it as the toolchain-v1 release asset, which package-linux.yml downloads instead of rebuilding.",
   "The toolchain download needs no credentials because it comes from a public release asset: actions/cache does not cross repositories, so a cache entry built by Lsm-cn/UniXNU would never be visible to this repository's job.",
   "That asset covers /opt/unixnu-linux only, while the kernel step also needs the three /usr/bin shims that setup-toolchain.py installs. Copying them from the review-pinned UniXNU checkout keeps the asset free of absolute paths outside its prefix and keeps the shims at the same revision as the toolchain they call.",
+  "The build reaches api.github.com for Apple's DriverKit headers before it compiles anything, so the job authenticates those calls with github.token; without it the kernel step dies on an anonymous rate limit that has nothing to do with the board.",
 ]
 completion = [
   "The packaging script runs deps, preflight, patches, build, pack and verify to success and writes a boot image whose kernel field carries the payload.",
