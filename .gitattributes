@@ -1,0 +1,16 @@
+# Scripts and TOML run or are parsed on Linux and macOS, where a CRLF line
+# ending breaks bash ("$'\r': command not found") and can break tomllib keys.
+* text=auto eol=lf
+
+*.sh text eol=lf
+*.toml text eol=lf
+*.dts text eol=lf
+*.dtsi text eol=lf
+*.yml text eol=lf
+series text eol=lf
+
+*.png binary
+*.jpg binary
+*.img binary
+*.bin binary
+*.fd binary

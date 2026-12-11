@@ -1,0 +1,17 @@
+# Device repository sources.
+#
+# The SM8750 shared layer is vendored under vendor/sm8750 in this repository
+# rather than fetched, so a CI checkout needs no second repository and no
+# reviewed commit hash to exist before the first build. The layer is a copy of
+# the standalone UniXNU-sm8750-common repository; when that repository is
+# published, replace the local entry below with the git entry in its comment.
+[[source]]
+name = "sm8750"
+kind = "soc"
+local = "vendor/sm8750"
+
+# [[source]]
+# name = "sm8750"
+# kind = "soc"
+# git = "https://github.com/<owner>/UniXNU-sm8750-common"
+# commit = "<reviewed 40-character commit>"

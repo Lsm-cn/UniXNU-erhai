@@ -1,0 +1,4 @@
+# SoC patch paths for the arm64 profile (xnu-10063), one per line in application order.
+# Empty: nothing in the SM8750 shared layer needs a patch that the ARM64 profile and
+# the OS profile do not already carry. Keep this file even while it is empty - the
+# profile's patch_series names it, and a missing file fails the patch step.

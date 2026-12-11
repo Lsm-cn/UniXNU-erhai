@@ -1,0 +1,4 @@
+# Board patch paths, one per line in application order.
+# Empty: the arm64 profile, the OS profile and the SM8750 layer carry every patch
+# this board needs. Keep the file - board.toml [kernel] patch_series names it, and
+# a missing file fails the patch step.

@@ -1,0 +1,17 @@
+schema_version = 2
+
+[soc]
+name = "sm8750"
+description = "Qualcomm SM8750 / SM8750P (Snapdragon 8 Elite, Oryon)"
+# The vendor kernel release that carries the hardware description these values were
+# read from. The Oryon cluster layout, the GICv3 frame addresses and the UFS host
+# offsets below are the ones this tag's dts/qcom/sm8750.dtsi declares.
+source_repository = "https://github.com/OnePlusOSS/android_kernel_common_oneplus_sm8750"
+source_revision = "e1b346b6b4f4096eb342ae3684838a942fd6f6c4"
+
+[components]
+# ArmCpu drives the GICv3 distributor, redistributors and the generic timer;
+# ArmDTPlatform is the device-tree platform expert both OS profiles need.
+# Nothing else is shared: the GPU, storage and display code for this SoC lives in
+# the device repository until it is reviewed into a component of its own.
+include = ["ArmCpu", "ArmDTPlatform"]

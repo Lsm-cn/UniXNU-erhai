@@ -1,0 +1,2 @@
+# SoC patch paths for xnu-12377 (the arm64e profiles), one per line in application order.
+# Empty: see patches/xnu/series.
