@@ -146,8 +146,16 @@ jobs:
         run: |
           set -eu
           python3 ../UniXNU/unixnu build kernel -D . --os "${{ inputs.os }}" --uefi ../uefi-erhai
+      - name: firmware
+        if: inputs.stop_after == 'firmware'
+        working-directory: device
+        env:
+          UNIXNU_TOOLCHAIN: /opt/unixnu-linux
+        run: |
+          set -eu
+          python3 ../UniXNU/unixnu build firmware -D . --os "${{ inputs.os }}" --uefi ../uefi-erhai
       - name: package
-        if: inputs.stop_after == '' || inputs.stop_after == 'kernel' || inputs.stop_after == 'firmware'
+        if: inputs.stop_after == ''
         working-directory: device
         env:
           UNIXNU_UNIQUE_CHIP_ID: ${{ secrets.UNIXNU_UNIQUE_CHIP_ID }}
