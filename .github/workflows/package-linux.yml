@@ -1,0 +1,176 @@
+name: package-linux
+
+# Same packaging action as package.yml, on a Linux host. GitHub is not handing out
+# its hosted macOS runners, and the kernel build already has a Linux path:
+# scripts/build-xnu-4k-baseline.sh switches on uname -s and calls
+# scripts/linux/prepare-xnu.py, which is what scripts/unixnu/kernel.py:79 linux_env
+# sets up. The two steps Linux cannot do are --skip-setup and seed-data-grow; a RAM
+# payload uses neither.
+#
+# The toolchain is not rebuilt here: scripts/linux/setup-toolchain.py has to build
+# LLVM from source, because the kernel needs __builtin_xnu_type_summary, which
+# upstream clang does not have. Lsm-cn/UniXNU builds it once (toolchain workflow)
+# and publishes it as the release asset below.
+
+on:
+  workflow_dispatch:
+    inputs:
+      os:
+        description: "OS profile of the images"
+        type: choice
+        options: ["17"]
+        default: "17"
+      vendor_set:
+        description: "Vendor binary set to lay out under Binaries/erhai/"
+        type: choice
+        options: ["dodge", "none"]
+        default: "dodge"
+      stop_after:
+        description: "Stop after this step (empty builds everything)"
+        type: choice
+        options: ["", "check", "kernel", "firmware"]
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: package-linux-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: device
+          submodules: recursive
+      - uses: actions/checkout@v4
+        with:
+          repository: Lsm-cn/UniXNU
+          ref: a6ff7768bba6b9f285ac4c3e5b2c5d4904a016a3
+          path: UniXNU
+          submodules: recursive
+      - uses: actions/checkout@v4
+        with:
+          repository: xingxing19035/uefi-erhai
+          ref: 18a9d7bb5c0bb42f6dd57406b5882ae23388d4f8
+          path: uefi-erhai
+          submodules: false
+      - uses: actions/checkout@v4
+        if: inputs.vendor_set == 'dodge'
+        with:
+          repository: Project-Silicium/Device-Binaries
+          path: device-binaries
+          submodules: false
+      - name: vendor binaries
+        if: inputs.vendor_set == 'dodge'
+        run: |
+          set -eu
+          manifest=uefi-erhai/Platforms/OnePlus/erhaiPkg/Binaries.txt
+          dest=uefi-erhai/Binaries/erhai
+          mkdir -p "$dest"
+          missing=0
+          while IFS= read -r path; do
+            case "$path" in ''|'#'*) continue ;; esac
+            src="device-binaries/dodge/$path"
+            if [ ! -f "$src" ]; then
+              echo "missing in the dodge set: $path" >&2
+              missing=1
+              continue
+            fi
+            mkdir -p "$dest/$(dirname "$path")"
+            cp "$src" "$dest/$path"
+          done < "$manifest"
+          [ "$missing" = 0 ] || { echo 'The dodge set does not cover this board'"'"'s manifest.' >&2; exit 1; }
+          echo "laid out $(find "$dest" -type f | wc -l) vendor files under Binaries/erhai/"
+      - name: submodules
+        run: |
+          set -eu
+          git -C UniXNU submodule update --init --depth 1
+          git -C uefi-erhai submodule update --init --depth 1 -- \
+            Common/Mu Common/Mu_OEM_Sample Mu_Basecore \
+            Silicon/Silicium/OpensslPkg/Library/OpensslLib/openssl
+      - name: deps
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
+            build-essential pkg-config ninja-build python3 python3-dev xz-utils \
+            libssl-dev zlib1g-dev libbsd-dev uuid-dev llvm libclang-dev \
+            device-tree-compiler git patch flex bison bzip2 cpio rsync curl wget \
+            ca-certificates tcsh unifdef cmake clang lld mtools acpica-tools nasm unzip
+      - name: toolchain
+        run: |
+          set -eu
+          url=https://github.com/Lsm-cn/UniXNU/releases/download/toolchain-v1/unixnu-linux.tar.gz
+          curl -fsSL "$url" -o "$RUNNER_TEMP/unixnu-linux.tar.gz"
+          ls -lh "$RUNNER_TEMP/unixnu-linux.tar.gz"
+          sudo tar -C /opt -xzf "$RUNNER_TEMP/unixnu-linux.tar.gz"
+          /opt/unixnu-linux/llvm/bin/clang --version
+      - name: tools
+        run: |
+          set -eu
+          ok=1
+          for t in clang make git ninja cmake dtc fdtget fdtput mformat mcopy iasl python3; do
+            command -v "$t" >/dev/null || { echo "missing tool: $t"; ok=0; }
+          done
+          for t in lld-link llvm-lib llvm-rc llvm-nm llvm-objcopy; do
+            command -v "$t" >/dev/null || echo "note: $t not on PATH"
+          done
+          for p in llvm/bin/clang CommandLineTools/usr/bin/ld CommandLineTools/usr/bin/xnu-host-cc \
+                   CommandLineTools/usr/libexec/migcom XcodeDefault.xctoolchain/usr/bin/iig bin/lzfse; do
+            [ -e "/opt/unixnu-linux/$p" ] || { echo "missing toolchain piece: $p"; ok=0; }
+          done
+          [ "$ok" = 1 ]
+      - name: platform seed
+        env:
+          seed: ${{ secrets.UNIXNU_UNIQUE_CHIP_ID }}
+        run: |
+          if ! [[ "$seed" =~ ^[0-9a-fA-F]{8}$ ]]; then
+            echo 'Set the repository secret UNIXNU_UNIQUE_CHIP_ID: the platform seed of the device, 8 hex digits.' >&2
+            exit 1
+          fi
+      - name: check
+        working-directory: device
+        env:
+          UNIXNU_UNIQUE_CHIP_ID: ${{ secrets.UNIXNU_UNIQUE_CHIP_ID }}
+        run: scripts/package.sh --check --os "${{ inputs.os }}" --uefi ../uefi-erhai
+      - name: kernel
+        if: inputs.stop_after != 'check'
+        working-directory: device
+        env:
+          UNIXNU_UNIQUE_CHIP_ID: ${{ secrets.UNIXNU_UNIQUE_CHIP_ID }}
+          UNIXNU_TOOLCHAIN: /opt/unixnu-linux
+        run: |
+          set -eu
+          python3 ../UniXNU/unixnu build kernel -D . --os "${{ inputs.os }}" --uefi ../uefi-erhai
+      - name: package
+        if: inputs.stop_after == '' || inputs.stop_after == 'kernel' || inputs.stop_after == 'firmware'
+        working-directory: device
+        env:
+          UNIXNU_UNIQUE_CHIP_ID: ${{ secrets.UNIXNU_UNIQUE_CHIP_ID }}
+          UNIXNU_TOOLCHAIN: /opt/unixnu-linux
+        run: scripts/package.sh --os "${{ inputs.os }}" --uefi ../uefi-erhai
+      - name: logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs
+          retention-days: 3
+          if-no-files-found: ignore
+          path: |
+            UniXNU/out/erhai/*/*/logs/*.log
+      - name: images
+        if: inputs.stop_after == ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: images-${{ inputs.os }}
+          retention-days: 1
+          if-no-files-found: warn
+          path: |
+            UniXNU/out/erhai/*/*/boot/boot.img
+            UniXNU/out/erhai/*/*/payload/payload.img
+            UniXNU/out/erhai/*/*/kernel/kernel.macho
+            UniXNU/out/erhai/*/*/package.manifest.json
