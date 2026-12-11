@@ -390,6 +390,7 @@ procedure = [
 ]
 findings = [
   "The two clusters are separate frequency policies; cluster 1 holds the two prime cores and has to be treated as the prime cluster by any later power policy.",
+  "The first image disables the kernel-side layers whose providers this tree does not carry: the mockfs fixture, the iPadOS display probe, the RAM block and the boot progress bar. None of them touches a clock or a rail, and each comes back as an own step with its component, so the board's power description is still the one below.",
 ]
 completion = [
   "The board runs without a watchdog reset and the CPU frequency policies are published.",
