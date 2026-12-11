@@ -180,7 +180,7 @@ evidence = [
 [[area]]
 id = "storage"
 status = "planned"
-components = ["RamBlock", "AppleKeyStoreState"]
+components = ["RamBlock", "AppleKeyStoreState", "SoftwareAES"]
 paths = ["dts/**", "configs/**", "board.toml"]
 inputs = [
   "The UFS host controller of the SoC at 0x1d84000 and its PHY.",
@@ -190,6 +190,7 @@ configuration = [
   "CONFIG_XNU_NATIVE_RAM_BLOCK is enabled and CONFIG_XNU_NATIVE_UFS is not set: the first stage has no storage root.",
   "dts/sm8750.dtsi describes the UFS host and PHY nodes with status = disabled.",
   "CONFIG_XNU_SOURCE_CORECRYPTO14 and CONFIG_XNU_SOURCE_PTHREAD provide the keystore and pthread providers the OS expects.",
+  "SoftwareAES is selected because the iPadOS 17 profile of this board is arm64 and the arm64 arch profile carries it; the board's [components] list replaces that profile's, so the component and its archive recipe are named here explicitly.",
 ]
 procedure = [
   "Bring the board up with the RAM block only, then confirm the kernel reaches the root-device wait.",
