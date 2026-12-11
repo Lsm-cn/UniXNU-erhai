@@ -34,6 +34,7 @@ findings = [
   "The sheng kernel command line carries dozens of offline-legacy-*, offline-hid-*, offline-mobile-graphics-* and touch/gpu/wifi switches. Those are read by patches that live in sheng's own repository, not by the 79 patches this tree applies, so copying them here would only add unread arguments to a 1000-byte budget.",
   "The OS profile prelink root set includes com.apple.driver.AppleMobileFileIntegrity and com.apple.driver.ApplePMGR. AMFI panics with 'AMFI: No PMGR' when no policy manager publishes a nub, and nothing on this board publishes one, so the roots have to be reduced for this board before the prelink step is run.",
   "package-linux.yml carries the same configuration and adds no keys: it differs from package.yml only in the host, the toolchain source and the diagnostics its stop_after choice allows. The Linux host is not a second description of the board, so the two workflows must be kept in step by hand when a board key changes.",
+  "Its stop_after choice exists because a first full run costs an hour and the failures come in order: check resolves board.toml without a toolchain, kernel proves the Linux kernel path, firmware proves the EDK II build, and only an empty stop_after runs the whole release through pack and verify.",
 ]
 completion = [
   "Every source pin resolves and unixnu status shows the intended profiles, component revisions and patch order.",
