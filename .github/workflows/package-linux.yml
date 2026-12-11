@@ -109,6 +109,10 @@ jobs:
           ls -lh "$RUNNER_TEMP/unixnu-linux.tar.gz"
           sudo tar -C /opt -xzf "$RUNNER_TEMP/unixnu-linux.tar.gz"
           /opt/unixnu-linux/llvm/bin/clang --version
+          # setup-toolchain.py installs these three shims in /usr/bin because xnu's makefiles address them there;
+          # the release asset only carries the /opt prefix, so they are installed from the same revision.
+          sudo install -m 755 UniXNU/scripts/linux/xcrun UniXNU/scripts/linux/plutil \
+            UniXNU/scripts/linux/codesign /usr/bin/
       - name: tools
         run: |
           set -eu
@@ -122,6 +126,9 @@ jobs:
           for p in llvm/bin/clang CommandLineTools/usr/bin/ld CommandLineTools/usr/bin/xnu-host-cc \
                    CommandLineTools/usr/libexec/migcom XcodeDefault.xctoolchain/usr/bin/iig bin/lzfse; do
             [ -e "/opt/unixnu-linux/$p" ] || { echo "missing toolchain piece: $p"; ok=0; }
+          done
+          for p in /usr/bin/xcrun /usr/bin/plutil /usr/bin/codesign; do
+            [ -x "$p" ] || { echo "missing shim: $p"; ok=0; }
           done
           [ "$ok" = 1 ]
       - name: platform seed
