@@ -6,13 +6,19 @@ name: package
 # belong to one device alone: download them, then delete the run. Run it in a
 # fork of the device repository.
 #
-# This board's firmware checkout is xingxing19035/uefi-erhai, the only public
-# erhai Mu-Silicium tree. It carries Platforms/OnePlus/erhaiPkg and
-# Resources/Configs/erhai.toml. Its vendor binary set is NOT published: the
-# Binaries submodule is Project-Silicium/Device-Binaries, which has no erhai
-# directory. The firmware step therefore needs the vendor set extracted from the
-# unit's stock uefi_a image before this workflow can complete; see
-# proprietary-files.txt.
+# Firmware: xingxing19035/uefi-erhai, the only public erhai Mu-Silicium tree. It
+# carries Platforms/OnePlus/erhaiPkg and Resources/Configs/erhai.toml.
+#
+# Vendor binaries: the platform package expects 111 DXE modules and 94 raw files
+# under Binaries/erhai/, and Project-Silicium/Device-Binaries has no erhai
+# directory. Every one of those 205 paths does exist in that repository's dodge
+# set (OnePlus 13, the same SM8750 generation, published by the same vendor), and
+# the layout under Binaries/<board>/ is the same for every board. The step below
+# lays the dodge files out under Binaries/erhai/ so the firmware build finds them.
+# They are the sibling board's images, not this unit's: a boot that depends on a
+# vendor driver whose register map differs between the two boards needs the set
+# extracted from this unit's own uefi_a partition instead. See BINARIES.md in the
+# firmware repository.
 
 on:
   workflow_dispatch:
@@ -22,6 +28,11 @@ on:
         type: choice
         options: ["17", "26", "27"]
         default: "27"
+      vendor_set:
+        description: "Vendor binary set to lay out under Binaries/erhai/"
+        type: choice
+        options: ["dodge", "none"]
+        default: "dodge"
 
 permissions:
   contents: read
@@ -49,7 +60,42 @@ jobs:
           repository: xingxing19035/uefi-erhai
           ref: 18a9d7bb5c0bb42f6dd57406b5882ae23388d4f8
           path: uefi-erhai
-          submodules: recursive
+          submodules: false
+      - uses: actions/checkout@v4
+        if: inputs.vendor_set == 'dodge'
+        with:
+          repository: Project-Silicium/Device-Binaries
+          path: device-binaries
+          submodules: false
+      - name: vendor binaries
+        if: inputs.vendor_set == 'dodge'
+        run: |
+          set -eu
+          manifest=uefi-erhai/Platforms/OnePlus/erhaiPkg/Binaries.txt
+          dest=uefi-erhai/Binaries/erhai
+          mkdir -p "$dest"
+          missing=0
+          while IFS= read -r path; do
+            case "$path" in ''|'#'*) continue ;; esac
+            src="device-binaries/dodge/$path"
+            if [ ! -f "$src" ]; then
+              echo "missing in the dodge set: $path" >&2
+              missing=1
+              continue
+            fi
+            mkdir -p "$dest/$(dirname "$path")"
+            cp "$src" "$dest/$path"
+          done < "$manifest"
+          [ "$missing" = 0 ] || { echo 'The dodge set does not cover this board'"'"'s manifest.' >&2; exit 1; }
+          echo "laid out $(find "$dest" -type f | wc -l) vendor files under Binaries/erhai/"
+      - name: submodules
+        run: |
+          set -eu
+          # The Mu trees the firmware build needs, minus the Binaries submodule that
+          # is laid out above from the dodge set.
+          git -C uefi-erhai submodule update --init --depth 1 -- \
+            Common/Mu Common/Mu_OEM_Sample Mu_Basecore \
+            Silicon/Silicium/OpensslPkg/Library/OpensslLib/openssl
       - name: tools
         run: |
           brew install dtc llvm lld cmake mtools blacktop/tap/ipsw
