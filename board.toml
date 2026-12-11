@@ -61,9 +61,11 @@ SHIP_MODE = "FALSE"
 BUILDID_STRING = "erhai-ipados27-arm64e"
 
 [bootimg]
-# The OnePlus ABL replaces the ramdisk field of a `fastboot boot` image with the
-# init_boot ramdisk, so the payload has to ride inside the kernel field.
-embed_payload = true
+# The tree carries no firmware device tree for this board, so the image is packed
+# with the one dtc produces from dts/erhai.dts. compile_hardware writes it to
+# <work>/device-tree/hardware.dtb and cmd_bootimg resolves this key against
+# <work>/tree, hence the step out of the tree.
+dtb = "../device-tree/hardware.dtb"
 
 [[bootimg.dtb_node]]
 path = "/reserved-memory/splash_region"
@@ -81,8 +83,10 @@ loader = "firmware"
 title = "OnePlus Pad 2 Pro: iPadOS 27"
 dram_size = "0x80000000"
 timeout = 10
-# payload.py shells out to scripts/patch-xnu-entry-probe.py, which this tree does
-# not carry; enabling it fails the payload step after the whole kernel is built.
+# The entry probe rewrites instructions inside __text, which the source
+# corecrypto14 POST hashes, so enabling it also drags in the re-seal step. The
+# first run takes the plain kernel: the firmware already paints its own progress
+# and panic output, and one fewer rewriting stage is one fewer way to fail.
 panic_screen = false
 # Only arguments that something in this tree actually reads. The sheng board's
 # offline-legacy-*, offline-hid-*, offline-mobile-graphics-* and touch/gpu/wifi
