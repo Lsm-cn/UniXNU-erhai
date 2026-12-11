@@ -27,6 +27,7 @@ procedure = [
   "Run scripts/package.sh --check --no-deps to exercise configuration resolution and patch application without a toolchain.",
 ]
 findings = [
+  "The build workflow pins the UniXNU tree by commit and offers exactly one OS choice: [package.defconfig] maps ipados-17.7.11-21H461 to erhai_defconfig, so any other profile would resolve and then fail on a missing defconfig mapping.",
   "Format 2 ignores the format 1 [payload.adt] keys that sheng uses for its own generator: tool, cpu_regs, ipad_identity and trust_cache have no reader, because the ADT is built from dts/erhai.dts by scripts/unixnu/devicetree.py. owned_memory_size, unique_chip_id, chip_id, packed_data_ramdisk and root_match_volume_uuid do take effect.",
   "The arch profile already selects ArmDTPlatform, ArmCpu and XnuPrelink, but the kernel-stage components still need explicit component: entries in [kernel] archives: archive_plan() raises '[kernel] archives needs component entries for: ...' when one is missing.",
   "[kernel] archives must not list a component: entry for GopFramebuffer when it is also named in [kernel] embedded_components, and must list one for every other kernel-stage component.",
