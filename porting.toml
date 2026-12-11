@@ -3,23 +3,23 @@ schema_version = 1
 [device]
 name = "erhai"
 soc = "SM8750"
-os_profile = "ipados-27.0.1-24A446"
-summary = "OnePlus Pad 2 Pro (OPD2413) on SM8750P: arm64e iPadOS 27 bring-up from configuration through the first kernel checkpoint."
+os_profile = "ipados-17.7.11-21H461"
+summary = "OnePlus Pad 2 Pro (OPD2413) on SM8750P: arm64 iPadOS 17.7.11 bring-up from configuration through the first kernel checkpoint."
 
 [[area]]
 id = "configuration"
 status = "implemented"
-components = ["ArmDTPlatform", "ArmCpu", "XnuPrelink"]
+components = ["ArmDTPlatform", "ArmCpu", "SoftwareAES", "XnuPrelink"]
 paths = ["board.toml", "feeds.toml", "configs/**", "patches/**", ".github/**", ".gitignore", "local.toml.example", "scripts/package.sh"]
 inputs = [
-  "The board identity: OnePlus Pad 2 Pro OPD2413, SM8750P, and the iPadOS 27.0.1 24A446 arm64e profile it runs.",
+  "The board identity: OnePlus Pad 2 Pro OPD2413, SM8750P, and the iPadOS 17.7.11 21H461 arm64 profile it runs.",
   "The SM8750 shared layer that owns the SoC DTSI, the SoC configuration fragment and the SoC patch series.",
   "The component catalog in the UniXNU checkout and the archive recipes each selected component needs.",
 ]
 configuration = [
-  "board.toml selects the SM8750 path: soc_source = sm8750, os_profile = ipados-27.0.1-24A446, defconfig erhai_defconfig, with the full config fragment and patch series lists.",
-  "The component selection is ArmDTPlatform, ArmCpu, XnuPrelink, DarwinBoot, GopFramebuffer, AppleKeyStoreState and RamBlock; every kernel-stage one has a component: entry in [kernel] archives.",
-  "feeds.toml pins the SM8750 shared layer; until that repository is published the build runs with --local-module soc:sm8750=PATH.",
+  "board.toml selects the SM8750 path: soc_source = sm8750, os_profile = ipados-17.7.11-21H461, defconfig erhai_defconfig, with the full config fragment and patch series lists.",
+  "The component selection is ArmDTPlatform, ArmCpu, SoftwareAES, XnuPrelink, DarwinBoot, GopFramebuffer and NativeRamBlock; every kernel-stage one has a component: entry in [kernel] archives.",
+  "feeds.toml pins the SM8750 shared layer at IssacL04/UniXNU-sm8750-common@feaa135df4763e3c19a155402e6b17b124a12e13, vendored under vendor/sm8750 so the build needs no second network round trip.",
 ]
 procedure = [
   "Copy examples/device, rename configs/example_defconfig to configs/erhai_defconfig and dts/board.dts to dts/erhai.dts, then complete every file the template marks.",
@@ -35,16 +35,16 @@ findings = [
 ]
 completion = [
   "Every source pin resolves and unixnu status shows the intended profiles, component revisions and patch order.",
-  "scripts/package.sh --check completes configuration resolution and applies all 79 patches of the arch, SoC, OS and device series in order.",
+  "scripts/package.sh --check completes configuration resolution and applies all 62 patches of the arch, SoC, OS and device series in order.",
   "The record checker reports thirteen structured areas checked and no error.",
 ]
 limits = [
   "The configuration has been resolved and the patch series applied on the host. The kernel, the firmware volume and the boot image have not been built: that step needs the macOS toolchain of scripts/linux/setup-toolchain.py and has not run for this board.",
-  "The SM8750 shared layer is a local repository and is not published, so feeds.toml still carries a placeholder commit and every build has to pass --local-module.",
+  "The SM8750 shared layer is vendored under vendor/sm8750 and not fetched: unixnu status reports 'not reproducible: 1 local source(s) are not pinned by unixnu.lock' until feeds.toml carries a git commit for it.",
 ]
 next_action = [
   "Publish UniXNU-sm8750-common, then replace the placeholder commit in feeds.toml with the reviewed hash.",
-  "Run scripts/package.sh --check --os ipados-27.0.1-24A446 on a host with dtc to exercise the preflight, then build the kernel on macOS.",
+  "Run scripts/package.sh --check --os ipados-17.7.11-21H461 on a host with dtc to exercise the preflight, then build the kernel on macOS.",
 ]
 evidence = [
   { kind = "source", reference = "https://unixnu.com/porting/device-repository", result = "The tracked file list, the resolve and verify commands, and the format 2 board configuration fields used in board.toml." },
@@ -140,7 +140,7 @@ status = "planned"
 components = ["GopFramebuffer", "RamBlock"]
 paths = ["dts/**", "board.toml", "configs/**"]
 inputs = [
-  "The DRAM window of the board at 0x80000000 and the size the iPadOS 27 kernelcache is qualified against.",
+  "The DRAM window of the board at 0x80000000 and the size the iPadOS 17.7.11 kernelcache is qualified against.",
   "The reserved regions the stock bootloader and the firmware volume need.",
   "The SMMU and the DMA engines of the SoC.",
 ]
@@ -158,7 +158,7 @@ findings = [
   "The generator requires exactly one contiguous DRAM range and refuses a tree with two memory nodes or one node with two reg tuples.",
   "payload.dram_size must equal the size in the device tree; the generator raises 'payload.dram_size differs from the hardware DTS' otherwise.",
   "The owned-memory window must be 256 MiB to 16 GiB in 2 MiB steps. 256 MiB is the largest single Reserved descriptor in this board's firmware memory map, and DarwinBoot does AllocatePages(AllocateAddress) against one descriptor, so a larger request can never be satisfied.",
-  "The unit carries 16 GB of DRAM, but the board declares 2 GiB: the physmap and the page allocator must not reach addresses the kernelcache was never qualified against.",
+  "The unit carries 11.17 GiB usable DRAM, but the board declares 2 GiB: the physmap and the page allocator must not reach addresses the kernelcache was never qualified against.",
 ]
 completion = [
   "All handoff regions are accounted for and the ADT resources match the memory map of the firmware.",
@@ -180,7 +180,7 @@ evidence = [
 [[area]]
 id = "storage"
 status = "planned"
-components = ["RamBlock", "AppleKeyStoreState", "SoftwareAES"]
+components = ["NativeRamBlock", "SoftwareAES"]
 paths = ["dts/**", "configs/**", "board.toml"]
 inputs = [
   "The UFS host controller of the SoC at 0x1d84000 and its PHY.",
@@ -414,7 +414,7 @@ configuration = [
   "[payload] size_mib = 192 leaves room for the ~67 MiB prelinked kernel, the ~11 KiB ADT and a Data seed later.",
 ]
 procedure = [
-  "Run scripts/package.sh --check --os ipados-27.0.1-24A446 on a host with dtc.",
+  "Run scripts/package.sh --check --os ipados-17.7.11-21H461 on a host with dtc.",
   "Run the full scripts/package.sh on macOS or on the workflow's macOS runner, with UNIXNU_UNIQUE_CHIP_ID set as a secret.",
 ]
 findings = [
