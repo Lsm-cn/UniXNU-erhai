@@ -1,29 +1,31 @@
-# OnePlus Pad 2 Pro (erhai), iPadOS 27 arm64e.
-#
-# The board runs a source XNU with the Apple kexts of the 24A446 kernelcache
-# prelinked into it. The prelink is what carries Apple's own drivers, so
-# CONFIG_XNU_BUILD_ARCHIVES has to be on and the crypto bootstrap has to come
-# from the prelinked kext rather than from the source provider: registering both
-# trips assert(!prng_ready) during early_boot.
+# OnePlus Pad 2 Pro (erhai), SM8750P, iPadOS 17.7.11 bring-up.
+# Start minimal: only the components this board has drivers for. Storage,
+# display, GPU and input lines grow as each driver lands.
+
 CONFIG_XNU_BUILD_ARCHIVES=y
 CONFIG_XNU_SOURCE_CORECRYPTO14=y
 CONFIG_XNU_SOURCE_PTHREAD=y
 CONFIG_XNU_ARM_DT_PLATFORM=y
 CONFIG_XNU_ARMCPU=y
-CONFIG_XNU_NATIVE_ARCH_TIMER=y
-# The BCM2837 panic buffer address is not mapped on this device.
-CONFIG_XNU_DT_PANIC_REGION=y
+
+# xnu-10063 wants a PRNG that is already seeded when the bootstrap runs.
 CONFIG_XNU_CRYPTO_BOOTSTRAP="prelinked"
-# CONFIG_XNU_ARMVIRT_PLATFORM is not set
-# Oryon implements ARMv8.1-PAN; see vendor/sm8750/configs/sm8750.config.
-CONFIG_XNU_NATIVE_PAN=y
-CONFIG_XNU_NATIVE_CS_HASH_CACHE=y
+
+CONFIG_XNU_DT_PANIC_REGION=y
 CONFIG_XNU_BOOT_PROGRESS=y
 CONFIG_XNU_EARLY_BOOT_PROGRESS=y
-# The first stage stops at the platform expert and the video console: no storage,
-# no GPU, no Metal. The framebuffer is the UEFI GOP one DarwinBoot fills, which is
-# what makes a black screen distinguishable from a kernel that never started.
+CONFIG_XNU_NATIVE_ARCH_TIMER=y
+CONFIG_XNU_NATIVE_CS_HASH_CACHE=y
+
+# launchd exec copyinstr spins forever without the native PAN emulation
+# (ESR 0x9600000f, FAR 0x1000).
+CONFIG_XNU_NATIVE_PAN=y
+
+# GopFramebuffer draws through the firmware's GOP; no native display yet.
 CONFIG_XNU_NATIVE_LEGACY_DISPLAY=y
 CONFIG_XNU_NATIVE_RAM_BLOCK=y
+
+# Erhai has no UniXNU port for either yet.
 # CONFIG_XNU_NATIVE_UFS is not set
 # CONFIG_XNU_NATIVE_ADRENO is not set
+# CONFIG_XNU_ARMVIRT_PLATFORM is not set

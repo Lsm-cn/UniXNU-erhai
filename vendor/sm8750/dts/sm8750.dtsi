@@ -1,27 +1,10 @@
-// SPDX-License-Identifier: BSD-3-Clause
-//
-// Shared SM8750 / SM8750P (Snapdragon 8 Elite, Oryon) resources.
-//
-// Values are read from the vendor kernel's dts/qcom/sm8750.dtsi at the revision
-// pinned in soc.toml, and cross-checked on OnePlus hardware:
-//   GICD        0x16000000 + 0x10000      /proc/iomem "GICD"
-//   GICR        0x16080000 + 0x200000     /proc/iomem "GICR", stride 0x40000
-//   timebase    19.2 MHz                  CNTFRQ_EL0
-//   MPIDRs      0x000-0x500, 0x10000, 0x10100
-//
-// Every CPU starts disabled. A board enables the cores it has verified, so a
-// board that has not exercised the secondary-core entry path publishes one CPU
-// instead of eight that nothing brings online.
-
 / {
     #address-cells = <2>;
     #size-cells = <2>;
-
     cpus {
         #address-cells = <2>;
         #size-cells = <0>;
         timebase-frequency = <19200000>;
-
         cpu0: cpu@0 {
             device_type = "cpu";
             compatible = "arm,armv8";
@@ -71,18 +54,15 @@
             status = "disabled";
         };
     };
-
     psci {
         compatible = "arm,psci-1.0";
         method = "smc";
     };
-
     soc {
         compatible = "simple-bus";
         #address-cells = <2>;
         #size-cells = <2>;
         ranges;
-
         gic: interrupt-controller@16000000 {
             compatible = "arm,gic-v3";
             unixnu,adt-name = "intc";
@@ -92,27 +72,23 @@
             reg = <0 0x16000000 0 0x10000>, <0 0x16080000 0 0x200000>;
             redistributor-stride = <0 0x40000>;
         };
-
         gcc: clock-controller@100000 {
             compatible = "qcom,sm8750-gcc";
             reg = <0 0x100000 0 0x1f4200>;
             #clock-cells = <1>;
             status = "disabled";
         };
-
         ufs: ufs@1d84000 {
             compatible = "qcom,sm8750-ufshc";
             reg = <0 0x1d84000 0 0x3000>;
             status = "disabled";
         };
-
         smmu: iommu@15000000 {
             compatible = "qcom,sm8750-smmu-500";
             reg = <0 0x15000000 0 0x100000>;
             #iommu-cells = <1>;
             status = "disabled";
         };
-
         gpu: gpu@3d00000 {
             compatible = "qcom,adreno-gpu-gen8-0-1", "qcom,kgsl-3d0";
             reg = <0 0x3d00000 0 0x40000>,
@@ -123,12 +99,12 @@
             interrupt-parent = <&gic>;
             interrupts = <0 300 4>, <0 80 4>;
             interrupt-names = "kgsl_3d0_irq", "cx_host_irq";
+            /* gfx3d_user (SID 0) and gfx3d_lpac (SID 1) of the runtime DT kgsl-iommu children */
             iommus = <&gpu_smmu 0 0>, <&gpu_smmu 1 0>;
             nvmem-cells = <&gpu_speed_bin>;
             nvmem-cell-names = "speed_bin";
             status = "disabled";
         };
-
         gmu: gmu@3d37000 {
             compatible = "qcom,gen8-gmu";
             reg = <0 0x3d37000 0 0x68000>, <0 0x3d40000 0 0x10000>;
@@ -139,7 +115,6 @@
             iommus = <&gpu_smmu 5 0>;
             status = "disabled";
         };
-
         gpucc: clock-controller@3d90000 {
             compatible = "qcom,sun-gpucc", "syscon";
             reg = <0 0x3d90000 0 0x9800>;
@@ -148,19 +123,18 @@
             #reset-cells = <1>;
             status = "disabled";
         };
-
         gpu_gx: clock-controller@3d68024 {
             compatible = "qcom,sun-gx_clkctl";
             reg = <0 0x3d68024 0 0x8>;
             #power-domain-cells = <1>;
             status = "disabled";
         };
-
         gpu_smmu: iommu@3da0000 {
             compatible = "qcom,qsmmu-v500", "qcom,adreno-smmu";
             reg = <0 0x3da0000 0 0x40000>;
             #iommu-cells = <2>;
             dma-coherent;
+            /* One global fault interrupt (SPI 674), then the 25 context banks in bank order (runtime DT kgsl-smmu). */
             #global-interrupts = <1>;
             interrupt-parent = <&gic>;
             interrupts = <0 674 4>,
@@ -171,7 +145,6 @@
                          <0 666 4>, <0 667 4>, <0 669 4>, <0 670 4>, <0 700 4>;
             status = "disabled";
         };
-
         qfprom: efuse@221c8000 {
             compatible = "qcom,sm8750-qfprom", "qcom,qfprom";
             reg = <0 0x221c8000 0 0x1000>;
@@ -179,13 +152,11 @@
             #size-cells = <1>;
             read-only;
             status = "disabled";
-
             gpu_speed_bin: gpu-speed-bin@138 {
                 reg = <0x138 0x2>;
                 bits = <0 9>;
             };
         };
-
         llcc: cache-controller@24800000 {
             compatible = "qcom,sm8750-llcc";
             reg = <0 0x24800000 0 0x200000>, <0 0x25800000 0 0x200000>,

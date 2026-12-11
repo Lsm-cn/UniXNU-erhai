@@ -1,40 +1,11 @@
-// SPDX-License-Identifier: BSD-3-Clause
-//
-// OnePlus Pad 2 Pro (OPD2413 / erhai, SM8750P).
-//
-// The board DTS adds what is specific to this unit on top of the shared SM8750
-// resources: the DRAM window DarwinBoot hands to XNU, the reserved regions the
-// firmware and the bootloader own, the framebuffer the bootloader paints into,
-// and the single CPU this port publishes.
-//
-// Every value is measured on the unit:
-//   DRAM base       0x80000000    /proc/iomem gunyah_hyp_region
-//   splash region   0xfc800000    live DT /reserved-memory/splash_region
-//                   + 0x2b00000   (the same node the boot image carries)
-//   panel           3392x2400     dumpsys SurfaceFlinger, vendor DT panel node
-//   touch           novatek,nf_nt36536   /sys/bus/spi/drivers
-//   UFS             0x1d84000     /proc/iomem 1d84000.ufshc
-
 /dts-v1/;
-/include/ "sm8750.dtsi"
 
-// One boot CPU. The secondary-core entry path, the per-core stacks and the GIC
-// redistributor bring-up have not been exercised on this board, so the ADT
-// publishes exactly one core and kernel_args carries cpus=1. Publishing eight
-// while the kernel is told cpus=1 leaves seven CPUs that nothing ever brings
-// online, and an Apple kext that waits on secondaries times out.
-&cpu0 { status = "okay"; };
+/include/ "sm8750.dtsi"
 
 / {
     model = "OnePlus Pad 2 Pro";
     compatible = "oneplus,erhai", "qcom,sm8750";
 
-    // The window DarwinBoot reports to XNU. 0x80000000 is the SMEM RAM-table
-    // value on this SoC and the value the kernelcache is qualified against; the
-    // 0x2E0000000 an earlier revision used was the Android-visible total, not
-    // the window the loader hands over. The unit carries 16 GB, but the board
-    // declares 2 GiB so the physmap and the page allocator never reach addresses
-    // the iPad kernelcache was never qualified against.
     memory@80000000 {
         device_type = "memory";
         reg = <0 0x80000000 0 0x80000000>;
@@ -45,20 +16,18 @@
         #size-cells = <2>;
         ranges;
 
-        // The bootloader paints its splash here and the firmware publishes the
-        // same range as the GOP framebuffer. Without this reservation the OS is
-        // free to allocate over the picture it is still scanning out.
         splash_region: framebuffer@fc800000 {
-            label = "cont_splash_region";
             reg = <0 0xfc800000 0 0x2b00000>;
             no-map;
         };
 
-        // The hypervisor region the unit reports at the base of DRAM. XNU must
-        // not hand these pages to the VM allocator.
         hyp_region: reserved@80000000 {
             reg = <0 0x80000000 0 0x600000>;
             no-map;
         };
     };
+};
+
+&cpu0 {
+    status = "okay";
 };

@@ -1,35 +1,23 @@
 schema_version = 2
 
+# OnePlus Pad 2 Pro (erhai, OPD2413), Qualcomm SM8750P. Our Mu-Silicium UEFI
+# hands over to DarwinBoot from a RAM payload (fastboot boot, nothing flashed).
+# The tables up to [os_overrides] describe the tablet and are shared; each
+# [os_overrides."<profile>"] table holds what one operating system adds.
+#
+# Bring-up target is iPadOS 17.7.11: it is the profile both SM8750 reference
+# ports reach a desktop with, so every failure on erhai is attributable to this
+# board rather than to an unreleased arm64e configuration.
+
 [board]
+
 name = "erhai"
 soc = "SM8750"
 soc_source = "sm8750"
-os_profile = "ipados-27.0.1-24A446"
-description = "OnePlus Pad 2 Pro (OPD2413), iPadOS 27 arm64e"
-kit = "erhai"
-
-[components]
-# This list replaces the arch profile's, it does not extend it. The arm64 profile
-# selects SoftwareAES as well, and the arm64e profile does not; SoftwareAES is
-# listed here because the iPadOS 17 profile of this board is arm64 and needs it,
-# and it is harmless on arm64e (nothing references its archive there).
-include = ["ArmDTPlatform", "ArmCpu", "SoftwareAES", "XnuPrelink", "DarwinBoot", "GopFramebuffer", "AppleKeyStoreState", "RamBlock"]
+os_profile = "ipados-17.7.11-21H461"
+description = "OnePlus Pad 2 Pro: XNU from a RAM payload"
 
 [kernel]
-defconfig = "erhai_defconfig"
-archives = [
-  "build-corecrypto-14.py",
-  "build-corecrypto-14.py --namespace",
-  "build-libpthread-kernel.py",
-  "component:ArmDTPlatform",
-  "component:ArmCpu",
-  "component:SoftwareAES",
-  "build-software-aes-bindings.py",
-  "component:GopFramebuffer",
-  "component:AppleKeyStoreState",
-  "component:RamBlock",
-]
-config_fragments = ["arch:configs/common.config", "soc:configs/sm8750.config", "os:configs/ipados.config"]
 patch_series = ["arch:patches/xnu/series", "soc:patches/xnu/series", "os:patches/xnu/series", "device:patches/xnu/series"]
 
 [device_tree]
@@ -40,103 +28,127 @@ include_dirs = ["soc:dts"]
 config = "erhai"
 dsc = "Platforms/OnePlus/erhaiPkg/erhai.dsc"
 fd = "Build/erhaiPkg/{target}_CLANGPDB/FV/SILICIUM_UEFI.fd"
-submodules = ["Common/Mu", "Common/Mu_OEM_Sample", "Silicon/Silicium/OpensslPkg/Library/OpensslLib/openssl"]
-packages = [
-  "{uefi}",
-  "{uefi}/Platforms/OnePlus",
-  "{tree}/package",
-  "{tree}/drivers/DarwinBoot",
-  "{edk2}",
-  "{uefi}/Common/Mu",
-  "{uefi}/Common/Mu_OEM_Sample",
-  "{uefi}/Silicon/Qualcomm",
-  "{uefi}/Silicon/Silicium",
-]
+packages = ["{uefi}", "{uefi}/Platforms/OnePlus", "{tree}/package", "{tree}/drivers/DarwinBoot", "{edk2}", "{uefi}/Common/Mu", "{uefi}/Common/Mu_OEM_Sample", "{uefi}/Silicon/Qualcomm", "{uefi}/Silicon/Silicium"]
 
 [firmware.defines]
 DEVICE_MODEL = "erhai"
 ENABLE_SECUREBOOT = "0"
-MEMORY_PROTECTION = "TRUE"
-SHIP_MODE = "FALSE"
-BUILDID_STRING = "erhai-ipados27-arm64e"
+# The stock uefi_a volume: ELF64 PT_LOAD at 0xA7000000, filesz 0x2A8000,
+# FV header FvLength 0x2A8000 (680 x 0x1000 blocks). Same-generation boards
+# (dodge, pagani, sheng) use 0xA7100000/0x300000; erhai does not.
+FD_BASE = "0xA7000000"
+FD_SIZE = "0x2A8000"
+FD_BLOCKS = "0x2A8"
+UNIXNU = "1"
 
 [bootimg]
-# The tree carries no firmware device tree for this board, so the image is packed
-# with the one dtc produces from dts/erhai.dts. compile_hardware writes it to
-# <work>/device-tree/hardware.dtb and cmd_bootimg resolves this key against
-# <work>/tree, hence the step out of the tree.
-dtb = "../device-tree/hardware.dtb"
+# boot.img carries kernel_size 36801024 with ramdisk_size 0; init_boot.img
+# carries kernel_size 0 with ramdisk_size 2720704. ABL therefore replaces the
+# ramdisk field on fastboot boot, so the payload rides in the kernel field,
+# appended after the firmware volume (IssacL04/UniXNU_Enc3l bootimg.py:105).
+embed_payload = true
 
-[[bootimg.dtb_node]]
-path = "/reserved-memory/splash_region"
-props = [
-  { name = "label", type = "s", value = "cont_splash_region" },
-  { name = "reg", type = "x", value = ["0x0", "0xfc800000", "0x0", "0x2b00000"] },
-]
+# compile_hardware writes <work>/device-tree/hardware.dtb and ctx.tree is
+# <work>/tree, so the configured path is one level up.
+dtb = "../device-tree/hardware.dtb"
 
 [payload]
 volume = "ERHAIESP"
-# A prelinked arm64e kernel is ~67 MiB and the ADT adds ~11 KiB; 192 MiB leaves
-# room for a Data seed and still sits inside the region the ABL decompresses to.
 size_mib = 192
 loader = "firmware"
-title = "OnePlus Pad 2 Pro: iPadOS 27"
-dram_size = "0x80000000"
 timeout = 10
-# The entry probe rewrites instructions inside __text, which the source
-# corecrypto14 POST hashes, so enabling it also drags in the re-seal step. The
-# first run takes the plain kernel: the firmware already paints its own progress
-# and panic output, and one fewer rewriting stage is one fewer way to fail.
-panic_screen = false
-# Only arguments that something in this tree actually reads. The sheng board's
-# offline-legacy-*, offline-hid-*, offline-mobile-graphics-* and touch/gpu/wifi
-# families are consumed by patches that live in sheng's own repository, so they
-# are dead weight here.
-kernel_args = [
-  "-v",
-  "serial=3",
-  "debug=0x14e",
-  # The type allocator asserts n_zones_sig + n_zones_type + 1 <= 32 (kalloc.c:1779).
-  # sheng's 120 is below what a source XNU needs and is a guaranteed panic; 240
-  # was measured on pagani (same SoC).
-  "kt_fixed_zones=240",
-  "boot-progress=2",
-  "cpus=1",
-  "armcpu-spi-ipi=1",
-  "armcpu-self-ipi=1",
-  "-no_slto_panic",
-  "-enable_kprintf_spam",
-  "use_contiguous_hint=0",
-  "aks=1",
-  "buttons=1",
-  "backlight=1",
-  "log=1",
-  "disable-watchdogd=1",
-  "appsync=1",
-]
-
-[payload.adt]
-# 256 MiB: the "Kernel" reservation at 0xa8000000 in the firmware's own memory
-# map (MemoryMapLib.c:86) is the only run large enough. DarwinBoot does
-# AllocatePages(AllocateAddress) against a single Reserved descriptor and prints
-# "NO WINDOW <requested> BIG RUN <biggest> @ <start>" when it cannot fit, so the
-# request has to match a reservation that exists on this board. The board's
-# conventional runs are 87.4 / 362.8 / 47.0 / 400.9 / 5.0 MiB and none of them
-# is claimed by the loader.
-owned_memory_size = "0x10000000"
-# A process that calls gethostuuid() with a zero timeout blocks forever when the
-# seed is missing. The seed is this unit's Qualcomm chip serial and is supplied
-# through UNIXNU_UNIQUE_CHIP_ID; payload.py only reads the CLI/env value when
-# this key is literally "required".
-unique_chip_id = "required"
-# The ADT chip-id property, not the Apple chip id (that one is in the OS
-# profile's [ipsw] chip_id). sheng writes 207 and is the only board that reached
-# a home screen; the generator parses this with int(value, 16), so it becomes
-# 0x207.
-chip_id = "207"
 
 [package]
 unixnu = "../UniXNU"
 
 [package.defconfig]
-"ipados-27.0.1-24A446" = "erhai_defconfig"
+"ipados-17.7.11-21H461" = "erhai_defconfig"
+
+[payload.adt]
+unique_chip_id = "required"
+packed_data_ramdisk = true
+
+# iBoot normally writes these. MobileGestalt reads main-screen-scale from
+# /chosen/display-scale; with it missing FrontBoard gets scale 0 and
+# SpringBoard stops on the FBSDisplayMode validity check.
+[adt.chosen.u32]
+display-scale = 2
+display-rotation = 0
+
+[adt.defaults.u32]
+sleep-disabled = 1
+# CONFIG_VNODES clips desiredvnodes to 1024 and the desktop keeps about 2000
+# live, so vnode jetsam kills daemons. XNU reads this before clipping.
+"kern.maxvnodes" = 66560
+
+[adt.product.string]
+model = "erhai"
+
+[adt.product.u32]
+thin-bezel = 0
+
+[adt.buttons.string]
+compatible = "buttons"
+device_type = "buttons"
+
+[adt.buttons.strings]
+button-names = ["hold", "voldown", "volup"]
+
+[adt.buttons.u32]
+home-button-type = 2
+
+# iPadOS 17.7.11 on the SM8750 UniXNU fork. The display, input and GPU drivers
+# are the OnePlus 13T set (a730/a830 family); this board still has to grow its
+# own panel and touch drivers for XN242 and NT36536.
+[os_overrides."ipados-17.7.11-21H461".board]
+kit = "oneplus13t"
+
+[os_overrides."ipados-17.7.11-21H461".ipsw]
+fetch = ["AppleLogo", "KernelCache", "DeviceTree", "StaticTrustCache", "Cryptex1,SystemTrustCache"]
+
+[os_overrides."ipados-17.7.11-21H461".components]
+include = ["ArmDTPlatform", "ArmCpu", "SoftwareAES", "XnuPrelink", "DarwinBoot", "GopFramebuffer", "NativeRamBlock"]
+
+[os_overrides."ipados-17.7.11-21H461".kernel]
+defconfig = "erhai_defconfig"
+archives = [
+  "build-corecrypto-14.py",
+  "build-corecrypto-14.py --namespace",
+  "build-libpthread-kernel.py",
+  "component:ArmCpu",
+  "component:ArmDTPlatform",
+  "component:SoftwareAES",
+  "build-software-aes-bindings.py",
+  "build-mockfs-fixture.py",
+]
+config_fragments = ["arch:configs/common.config", "soc:configs/sm8750.config", "os:configs/ipados.config"]
+
+[os_overrides."ipados-17.7.11-21H461".kernel.prelink]
+tool = "kits/XnuPrelink/emit_prelink.py"
+kernel = "build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837.unstripped.noctf"
+kernelcache_sha256 = "f18b4df865405f2a287b84977d7aca745e056d656d9fc9df1662970ce2969de7"
+slide = "-0x1000000"
+early_security_init = "com.apple.driver.AppleMobileFileIntegrity=0xfffffff005ab4ae0"
+roots = [
+  "com.apple.iokit.IOStorageFamily", "com.apple.filesystems.apfs",
+  "com.apple.driver.AppleMobileFileIntegrity", "com.apple.kext.CoreTrust",
+  "com.apple.security.sandbox", "com.apple.driver.ApplePMGR",
+  "com.apple.AppleFSCompression.AppleFSCompressionTypeZlib",
+  "com.apple.iokit.IOSurface", "com.apple.iokit.IOMobileGraphicsFamily", "com.apple.iokit.IOGPUFamily",
+  "com.apple.iokit.IOHIDFamily", "com.apple.iokit.IOHIDEventDriver",
+]
+
+[os_overrides."ipados-17.7.11-21H461".payload]
+title = "OnePlus Pad 2 Pro: XNU first boot"
+kernel_args = ["-v", "serial=0", "debug=0x14e", "cpus=1", "armcpu-spi-ipi=1", "armcpu-self-ipi=1", "-no_slto_panic", "-enable_kprintf_spam", "use_contiguous_hint=0", "kt_fixed_zones=240", "msgbuf=1048576", "-no_corpses", "startup_debug=0", "boot-progress=2", "sheng-log=1", "sheng-log-reserve=512", "root-unverified=1", "initproc-no-panic=1", "disable-watchdogd=1"]
+
+[os_overrides."ipados-17.7.11-21H461".payload.adt]
+ipad_identity = true
+chip_id = "0x8011"
+owned_memory_size = "0x10000000"
+
+[os_overrides."ipados-17.7.11-21H461".userdata]
+windows = [
+  { name = "OS", component = "OS" },
+  { name = "SystemOS", component = "Cryptex1,SystemOS" },
+]
