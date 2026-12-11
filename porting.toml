@@ -418,6 +418,7 @@ procedure = [
   "Run the full scripts/package.sh on macOS or on the workflow's macOS runner, with UNIXNU_UNIQUE_CHIP_ID set as a secret.",
 ]
 findings = [
+  "package.yml builds against Lsm-cn/UniXNU pinned at a6ff7768bba6b9f285ac4c3e5b2c5d4904a016a3, not against UniXNU/UniXNU: the core tree has no embed_payload support in scripts/unixnu/bootimg.py, and this board cannot boot without it.",
   "scripts/package.sh is fixed and identical in every device repository: a board changes board.toml, never the script.",
   "The prelink step reads the kernelcache from the OS profile's IPSW, and the kernel binary from the kernel build; it fails with 'not found; run \"unixnu build kernel\" first' when the kernel has not been built.",
   "panic_screen stays false: payload.py shells out to scripts/patch-xnu-entry-probe.py for it, and that script is not in this tree, so enabling it fails the payload step after the whole kernel has been built.",
